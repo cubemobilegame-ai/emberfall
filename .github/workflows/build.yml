@@ -1,0 +1,171 @@
+name: Zbuduj AAB i APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['projekt*.zip', '.github/workflows/build.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobierz kod
+        uses: actions/checkout@v4
+
+      - name: Rozpakuj najnowszy projekt.zip
+        run: |
+          BEST=""; BESTV=-1
+          while IFS= read -r z; do
+            v=$( (unzip -p "$z" WERSJA.txt 2>/dev/null || true) | tr -dc '0-9'); v=${v:-0}
+            echo "Znaleziono: $z (wersja $v)"
+            if [ "$v" -gt "$BESTV" ]; then BESTV=$v; BEST="$z"; fi
+          done < <(find . -maxdepth 2 -iname 'projekt*.zip' -not -path './.git/*')
+          if [ -z "$BEST" ]; then
+            echo "::error::Nie ma pliku projekt.zip w repozytorium. Wgraj go: Add file -> Upload files -> przeciągnij projekt.zip (bez rozpakowywania) -> Commit changes."
+            exit 1
+          fi
+          echo "Używam: $BEST (wersja $BESTV)"
+          if [ "$BESTV" -lt 1 ]; then
+            echo "::error::Najnowszy projekt w repozytorium ma wersję $BESTV – to STARY projekt. Usuń stare pliki projekt*.zip i wgraj projekt.zip w wersji 1 lub nowszej."
+            exit 1
+          fi
+          unzip -o -q "$BEST" -d .
+          for f in pubspec.yaml lib/main.dart assets/web/index.html tool/patch_android.py tool/test_emulator.sh config/reklamy.json; do
+            if [ ! -f "$f" ]; then echo "::error::Po rozpakowaniu brakuje pliku $f. Wgraj świeży projekt.zip."; exit 1; fi
+          done
+          grep -E "google_mobile_ads" pubspec.yaml
+
+      - name: Zainstaluj Javę
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Zainstaluj Fluttera
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Sprawdź, czy są sekrety podpisu
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "Brakuje sekretu $v (Settings -> Secrets and variables -> Actions)"; exit 1; fi
+          done
+
+      - name: Utwórz część androidową
+        run: flutter create --platforms=android --org com.cubemobilegames --project-name emberfall .
+
+      - name: Dostosuj Androida (podpis, AdMob, nazwa)
+        run: python3 tool/patch_android.py
+
+      - name: Wgraj klucz podpisu
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+
+      - name: Pobierz paczki
+        run: flutter pub get
+
+      - name: Wygeneruj ikony
+        run: dart run flutter_launcher_icons
+
+      - name: Zbuduj AAB (do Sklepu Play)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+
+      - name: Zbuduj APK (do instalacji na telefonie)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: Przygotuj pliki do pobrania
+        run: |
+          mkdir -p wynik
+          cp build/app/outputs/bundle/release/app-release.aab wynik/emberfall-${{ github.run_number }}.aab
+          cp build/app/outputs/flutter-apk/app-release.apk wynik/emberfall-${{ github.run_number }}.apk
+
+      - name: Sprawdź nazwę pakietu (musi być com.cubemobilegames.emberfall)
+        run: |
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/aapt2
+          PKG=$($AAPT dump packagename build/app/outputs/flutter-apk/app-release.apk)
+          echo "Pakiet aplikacji: $PKG"
+          if [ "$PKG" != "com.cubemobilegames.emberfall" ]; then
+            echo "::error::Zła nazwa pakietu: $PKG. Play Console wymaga com.cubemobilegames.emberfall."
+            exit 1
+          fi
+
+      - name: Sprawdź ustawienia w APK (AdMob, uprawnienia)
+        run: |
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/aapt2
+          $AAPT dump xmltree --file AndroidManifest.xml build/app/outputs/flutter-apk/app-release.apk > manifest.txt || true
+          grep -A2 "APPLICATION_ID" manifest.txt || echo "::warning::Brak identyfikatora AdMob w APK"
+          grep -E "uses-permission|package=|minSdkVersion|targetSdkVersion" -A1 manifest.txt | grep -E "name=|package|Sdk" | head -20
+
+      - name: Udostępnij pliki
+        uses: actions/upload-artifact@v4
+        with:
+          name: emberfall-wersja-${{ github.run_number }}
+          path: wynik/
+
+      - name: Przekaż narzędzie testu
+        uses: actions/upload-artifact@v4
+        with:
+          name: narzedzie-testu
+          path: tool/test_emulator.sh
+
+  test:
+    name: Test na wirtualnym telefonie
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Zwolnij miejsce na dysku
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
+
+      - name: Pobierz zbudowaną aplikację
+        uses: actions/download-artifact@v4
+        with:
+          name: emberfall-wersja-${{ github.run_number }}
+          path: apk
+
+      - name: Pobierz narzędzie testu
+        uses: actions/download-artifact@v4
+        with:
+          name: narzedzie-testu
+          path: narzedzia
+
+      - name: Włącz wirtualny telefon (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Uruchom grę na wirtualnym telefonie (Android 14)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: APK=$(ls apk/*.apk | head -n 1) OUT=wynik-testu bash narzedzia/test_emulator.sh
+
+      - name: Udostępnij wynik testu (zrzuty ekranu i dziennik)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wynik-testu-${{ github.run_number }}
+          path: wynik-testu/
