@@ -1,2 +1,11 @@
 *.jks
 build/
+.dart_tool/
+.flutter-plugins-dependencies
+__pycache__/
+/analysis/visual/
+/analysis/source-v12/
+/analysis/device-v13/
+/analysis/device-results/
+/analysis/release-v14/
+/output/

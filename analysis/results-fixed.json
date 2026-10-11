@@ -1,0 +1,165 @@
+{
+  "scope": "Fixed v13; Node.js VM; mock DOM/Canvas/audio; no Android or GPU measurements",
+  "node": "v20.19.1",
+  "screen": {
+    "width": 1280,
+    "height": 720,
+    "dpr": 2
+  },
+  "checks": {
+    "allLevels": {
+      "count": 400,
+      "invalid": [],
+      "generationMs": {
+        "median": 0.9664999999999964,
+        "p95": 1.3419000000000096,
+        "max": 5.684199999999997
+      }
+    },
+    "demoSavePollution": {
+      "totalFlips": 0,
+      "totalRelics": 0
+    },
+    "adPauseResume": {
+      "paused": false,
+      "simulationAdvance": 0.016666666666666666
+    },
+    "pauseRendering": {
+      "before": {
+        "gameTime": 0,
+        "bombTime": 0,
+        "trail": 0
+      },
+      "after": {
+        "gameTime": 0,
+        "bombTime": 0,
+        "trail": 0
+      }
+    },
+    "keyboardDuringPause": {
+      "jumpAccepted": false,
+      "paused": true,
+      "onGround": "g"
+    },
+    "respawnState": {},
+    "endlessGrowth": [
+      {
+        "worldUnits": 10440,
+        "metres": 261,
+        "samples": 1381,
+        "controlPoints": 51,
+        "embers": 25,
+        "gaps": 1,
+        "decor": 11,
+        "spikes": 1,
+        "extensionMs": {
+          "mean": 0.4131999999999607,
+          "max": 0.4131999999999607
+        },
+        "serializedBytes": 32522
+      },
+      {
+        "worldUnits": 105432,
+        "metres": 2635,
+        "samples": 13255,
+        "controlPoints": 476,
+        "embers": 222,
+        "gaps": 19,
+        "decor": 104,
+        "spikes": 12,
+        "extensionMs": {
+          "mean": 0.1577555555555566,
+          "max": 0.2537999999999556
+        },
+        "serializedBytes": 316258
+      },
+      {
+        "worldUnits": 402224,
+        "metres": 10055,
+        "samples": 50354,
+        "controlPoints": 1841,
+        "embers": 903,
+        "gaps": 82,
+        "decor": 432,
+        "spikes": 47,
+        "extensionMs": {
+          "mean": 0.2285912280701683,
+          "max": 0.6707999999999856
+        },
+        "serializedBytes": 1205418
+      },
+      {
+        "worldUnits": 1003984,
+        "metres": 25099,
+        "samples": 125574,
+        "controlPoints": 4527,
+        "embers": 2327,
+        "gaps": 224,
+        "decor": 971,
+        "spikes": 100,
+        "extensionMs": {
+          "mean": 0.34272307692308107,
+          "max": 1.1209999999998672
+        },
+        "serializedBytes": 3013780
+      }
+    ],
+    "jsFrameCost": [
+      {
+        "level": 1,
+        "medianMs": 1.3491999999998825,
+        "p95Ms": 1.6143999999999323
+      },
+      {
+        "level": 20,
+        "medianMs": 1.559500000000071,
+        "p95Ms": 1.8039000000001124
+      },
+      {
+        "level": 200,
+        "medianMs": 1.414299999999912,
+        "p95Ms": 1.656800000000203
+      },
+      {
+        "level": 400,
+        "medianMs": 1.9117000000001099,
+        "p95Ms": 2.2167999999996937
+      }
+    ],
+    "catalogSize": {
+      "masks": 11,
+      "sleds": 10
+    },
+    "emberTraversal": {
+      "embers": 2316,
+      "fullChecks": 2316,
+      "searchChecks": 11,
+      "rangeChecks": 11,
+      "visible": 10,
+      "sameIndices": true
+    }
+  },
+  "canvasStubCalls": {
+    "save": 29834,
+    "scale": 2459,
+    "createLinearGradient": 6665,
+    "fillRect": 61357,
+    "beginPath": 515830,
+    "arc": 53777,
+    "fill": 261830,
+    "createRadialGradient": 55658,
+    "restore": 29834,
+    "drawImage": 2802,
+    "moveTo": 529865,
+    "lineTo": 3387128,
+    "closePath": 95959,
+    "rect": 14412,
+    "ellipse": 106873,
+    "clip": 1401,
+    "stroke": 256805,
+    "translate": 3855,
+    "quadraticCurveTo": 92822,
+    "rotate": 2802,
+    "bezierCurveTo": 5604
+  }
+}

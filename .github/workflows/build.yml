@@ -42,6 +42,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Zainstaluj Node do testów logiki gry
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sprawdź logikę gry
+        run: node tool/test_game.cjs
+
       - name: Zainstaluj Fluttera
         uses: subosito/flutter-action@v2
         with:
@@ -73,22 +81,36 @@ jobs:
       - name: Pobierz paczki
         run: flutter pub get
 
+      - name: Sprawdź kod Flutter
+        run: flutter analyze lib --no-pub
+
       - name: Wygeneruj ikony
         run: dart run flutter_launcher_icons
+
+      - name: Ustal numer wersji Androida
+        run: |
+          DECLARED=$(sed -nE 's/^version:.*\+([0-9]+)[[:space:]]*$/\1/p' pubspec.yaml)
+          if [[ ! "$DECLARED" =~ ^[0-9]+$ ]]; then
+            echo "::error::Brak poprawnego numeru wersji w pubspec.yaml"
+            exit 1
+          fi
+          VERSION_CODE=$(( DECLARED > ${{ github.run_number }} ? DECLARED : ${{ github.run_number }} ))
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Numer wersji Androida: $VERSION_CODE"
 
       - name: Zbuduj AAB (do Sklepu Play)
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+        run: flutter build appbundle --release --build-number=$VERSION_CODE
 
       - name: Zbuduj APK (do instalacji na telefonie)
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: flutter build apk --release --build-number=${{ github.run_number }}
+        run: flutter build apk --release --build-number=$VERSION_CODE
 
       - name: Przygotuj pliki do pobrania
         run: |

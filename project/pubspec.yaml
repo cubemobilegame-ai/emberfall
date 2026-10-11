@@ -1,0 +1,35 @@
+name: emberfall
+description: "EMBERFALL – zjazd na saniach przez krainy lawy (Cube Mobile Games)"
+publish_to: 'none'
+
+# Kolejna wersja po zainstalowanej 1.1.8 (versionCode 15).
+version: 1.1.9+16
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  webview_flutter: ^4.13.0
+  webview_flutter_android: ^4.14.1
+  google_mobile_ads: ^9.1.0
+  url_launcher: ^6.3.1
+  in_app_review: ^2.0.12
+
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - config/reklamy.json
+    - assets/web/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "assets/icon/icon_background.png"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  min_sdk_android: 23
