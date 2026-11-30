@@ -8,8 +8,28 @@ Sekrety (jak w Squad): ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8.
 """
 import base64, hashlib, json, os, pathlib, subprocess, sys, time, urllib.error, urllib.request
 
-ISS, KID = os.environ["ASC_ISSUER_ID"], os.environ["ASC_KEY_ID"]
+ISS, KID = os.environ["ASC_ISSUER_ID"].strip(), os.environ["ASC_KEY_ID"].strip()
 MODE, P8 = sys.argv[1], sys.argv[2]
+INDIVIDUAL = False   # klucz „indywidualny” (Users and Access → Individual Keys) zamiast zespołowego
+
+
+def fix_key():
+    """Naprawia częste problemy z sekretem ASC_KEY_P8 (\\n zamiast nowych linii, spacje, brak nagłówka)."""
+    raw = open(P8, encoding="utf-8", errors="ignore").read().strip().replace("\\n", "\n").replace("\r", "")
+    body = "".join(l.strip() for l in raw.splitlines() if l.strip() and "-----" not in l)
+    body = "".join(body.split())
+    pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(body[i:i + 64] for i in range(0, len(body), 64)) + "\n-----END PRIVATE KEY-----\n"
+    open(P8, "w").write(pem)
+    import re
+    print("Diagnostyka klucza: ASC_KEY_ID ma", len(KID), "znaków (powinno być 10)",
+          "| ASC_ISSUER_ID", "wygląda jak UUID" if re.fullmatch(r"[0-9a-f-]{36}", ISS) else f"NIE wygląda jak UUID ({len(ISS)} znaków)",
+          "| klucz .p8:", len(body), "znaków (zwykle 180–200)")
+    t = subprocess.run(["openssl", "pkey", "-in", P8, "-noout"], capture_output=True, text=True)
+    if t.returncode != 0:
+        print("::error::Sekret ASC_KEY_P8 nie jest poprawnym kluczem .p8:", t.stderr.strip()[:200]); sys.exit(1)
+
+
+fix_key()
 BID = os.environ.get("BUNDLE_ID", "com.cubemobilegames.emberfall")
 APP_ID = os.environ.get("APP_ID", "6840318797")
 HERE = pathlib.Path(__file__).resolve().parent
@@ -28,7 +48,8 @@ def der_to_raw(sig):
 def jwt():
     h = b64(json.dumps({"alg": "ES256", "kid": KID, "typ": "JWT"}).encode())
     n = int(time.time())
-    p = b64(json.dumps({"iss": ISS, "iat": n, "exp": n + 900, "aud": "appstoreconnect-v1"}).encode())
+    claims = {"sub": "user"} if INDIVIDUAL else {"iss": ISS}
+    p = b64(json.dumps(dict(claims, iat=n - 30, exp=n + 900, aud="appstoreconnect-v1")).encode())
     sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", P8], input=h + b"." + p, capture_output=True, check=True).stdout
     return (h + b"." + p + b"." + b64(der_to_raw(sig))).decode()
 
@@ -185,5 +206,18 @@ def sklep():
     else:
         print("Build jeszcze nie jest przetworzony przez Apple – przypnij go później (albo uruchom ten workflow ponownie).")
 
+
+# test połączenia: najpierw klucz zespołowy, potem indywidualny
+t = api("GET", "/v1/apps?limit=1")
+if t.get("_err") == 401:
+    INDIVIDUAL = True
+    t = api("GET", "/v1/apps?limit=1")
+    if t.get("_err") == 401:
+        print("::error::Apple odrzuca klucz API (401). Sprawdź sekrety ASC_ISSUER_ID, ASC_KEY_ID i ASC_KEY_P8 – "
+              "muszą być z tego samego klucza w App Store Connect → Users and Access → Integrations → App Store Connect API.")
+        sys.exit(1)
+    print("Klucz indywidualny – OK")
+else:
+    print("Klucz zespołowy – OK" if ok(t) else t)
 
 {"prep": prep, "sklep": sklep}[MODE]()
