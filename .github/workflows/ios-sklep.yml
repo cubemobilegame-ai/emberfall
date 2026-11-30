@@ -1,0 +1,29 @@
+name: iOS – opisy i grafiki App Store
+
+# Wgrywa do App Store Connect opisy (PL, EN), grafiki iPhone 6.9" i iPad 13" z ios/sklep/
+# i przypina najnowszy build do wersji. Uruchamia się sam po buildzie iOS i po zmianie plików w ios/sklep/.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/sklep/**', 'ios/asc.py', '.github/workflows/ios-sklep.yml']
+  workflow_run:
+    workflows: ["iOS – TestFlight"]
+    types: [completed]
+
+jobs:
+  sklep:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Opisy, grafiki i build
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          WAIT_BUILD_MIN: ${{ github.event_name == 'workflow_run' && '30' || '0' }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          python3 ios/asc.py sklep "$KEY"
