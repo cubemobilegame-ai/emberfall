@@ -1,0 +1,71 @@
+name: Porządki – pliki iOS do folderu ios
+
+# Jednorazowo: przenosi pliki iOS wgrane do głównego folderu repo na właściwe miejsca (ios/...),
+# usuwa zbędne pliki .pyc, uruchamia build iOS oraz wgranie opisów i grafik.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/porzadki.yml']
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  porzadki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Przenieś pliki
+        run: |
+          set -e
+          if [ -f ios/asc.py ] && [ ! -f asc.py ]; then echo "Pliki są już na miejscu"; exit 0; fi
+          git rm -q asc.cpython-313.pyc
+          git rm -q patch_ios.cpython-313.pyc
+          mkdir -p ios && git mv asc.py ios/asc.py
+          mkdir -p ios && git mv patch_ios.py ios/patch_ios.py
+          mkdir -p ios && git mv reklamy.json ios/reklamy.json
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'ipad13_1 (16).jpg' ios/sklep/screenshots/en-US/ipad13_1.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'ipad13_1_alt (7).jpg' ios/sklep/screenshots/en-US/ipad13_1_alt.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'ipad13_2 (6).jpg' ios/sklep/screenshots/en-US/ipad13_2.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'ipad13_2_alt (8).jpg' ios/sklep/screenshots/en-US/ipad13_2_alt.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'ipad13_3 (11).jpg' ios/sklep/screenshots/en-US/ipad13_3.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'ipad13_3_alt (9).jpg' ios/sklep/screenshots/en-US/ipad13_3_alt.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_1 (14).jpg' ios/sklep/screenshots/en-US/iphone_1.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_1_alt (1).jpg' ios/sklep/screenshots/en-US/iphone_1_alt.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_2 (10).jpg' ios/sklep/screenshots/en-US/iphone_2.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_2_alt (15).jpg' ios/sklep/screenshots/en-US/iphone_2_alt.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_3 (5).jpg' ios/sklep/screenshots/en-US/iphone_3.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_3_alt (4).jpg' ios/sklep/screenshots/en-US/iphone_3_alt.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_4 (12).jpg' ios/sklep/screenshots/en-US/iphone_4.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_4_alt (13).jpg' ios/sklep/screenshots/en-US/iphone_4_alt.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_5 (3).jpg' ios/sklep/screenshots/en-US/iphone_5.jpg
+          mkdir -p ios/sklep/screenshots/en-US && git mv 'iphone_5_alt (2).jpg' ios/sklep/screenshots/en-US/iphone_5_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv ipad13_1.jpg ios/sklep/screenshots/pl/ipad13_1.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv ipad13_1_alt.jpg ios/sklep/screenshots/pl/ipad13_1_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv ipad13_2.jpg ios/sklep/screenshots/pl/ipad13_2.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv ipad13_2_alt.jpg ios/sklep/screenshots/pl/ipad13_2_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv ipad13_3.jpg ios/sklep/screenshots/pl/ipad13_3.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv ipad13_3_alt.jpg ios/sklep/screenshots/pl/ipad13_3_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_1.jpg ios/sklep/screenshots/pl/iphone_1.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_1_alt.jpg ios/sklep/screenshots/pl/iphone_1_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_2.jpg ios/sklep/screenshots/pl/iphone_2.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_2_alt.jpg ios/sklep/screenshots/pl/iphone_2_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_3.jpg ios/sklep/screenshots/pl/iphone_3.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_3_alt.jpg ios/sklep/screenshots/pl/iphone_3_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_4.jpg ios/sklep/screenshots/pl/iphone_4.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_4_alt.jpg ios/sklep/screenshots/pl/iphone_4_alt.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_5.jpg ios/sklep/screenshots/pl/iphone_5.jpg
+          mkdir -p ios/sklep/screenshots/pl && git mv iphone_5_alt.jpg ios/sklep/screenshots/pl/iphone_5_alt.jpg
+          mkdir -p ios/sklep && git mv teksty.json ios/sklep/teksty.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Pliki iOS przeniesione do folderu ios/"
+          git push
+          git status --short | head
+      - name: Uruchom build iOS
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          gh workflow run ios.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run ios-sklep.yml --repo "$GITHUB_REPOSITORY" --ref main
