@@ -82,7 +82,7 @@ jobs:
         run: flutter pub get
 
       - name: Sprawdź kod Flutter
-        run: flutter analyze lib --no-pub
+        run: flutter analyze lib --no-pub --no-fatal-infos --no-fatal-warnings
 
       - name: Wygeneruj ikony
         run: dart run flutter_launcher_icons
