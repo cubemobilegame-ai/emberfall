@@ -129,15 +129,18 @@ def upload_shot(set_id, path):
     print("  (nadal przetwarzane)", path.name); return True
 
 
-def shots(loc_id, locale):
-    folder = HERE / "sklep" / "screenshots" / locale
+def shots(loc_id, locale, folder=None):
+    folder = folder or (HERE / "sklep" / "screenshots" / locale)
+    force = os.environ.get("FORCE_SHOTS") == "1"
     r = api("GET", f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets")
     sets = {x["attributes"]["screenshotDisplayType"]: x["id"] for x in r.get("data", [])}
     for disp, prefix, n in [("APP_IPHONE_67", "iphone", 5), ("APP_IPAD_PRO_3GEN_129", "ipad13", 3)]:
         sid = sets.get(disp)
-        if sid:   # podmieniamy cały zestaw
+        if sid:
             old = api("GET", f"/v1/appScreenshotSets/{sid}/appScreenshots")
-            for o in old.get("data", []): api("DELETE", f"/v1/appScreenshots/{o['id']}")
+            if len(old.get("data", [])) >= n and not force:
+                print(f"{locale} {disp}: grafiki już są – pomijam"); continue
+            for o in old.get("data", []): api("DELETE", f"/v1/appScreenshots/{o['id']}")   # podmieniamy cały zestaw
         else:
             r = api("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": disp},
                     "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}})
@@ -151,6 +154,9 @@ def shots(loc_id, locale):
 
 def sklep():
     T = json.loads((HERE / "sklep" / "teksty.json").read_text(encoding="utf-8"))
+    global LOCALES
+    LOCALES = [k for k, v in T.items() if not k.startswith("_") and isinstance(v, dict)]
+    print("Języki opisów:", len(LOCALES), ", ".join(LOCALES))
     app = api("GET", f"/v1/apps/{APP_ID}")
     if not ok(app): show("aplikacja", app); sys.exit(1)
     primary = app["data"]["attributes"].get("primaryLocale")
@@ -166,7 +172,7 @@ def sklep():
             "primaryCategory": {"data": {"type": "appCategories", "id": "GAMES"}},
             "primarySubcategoryOne": {"data": {"type": "appCategories", "id": "GAMES_ACTION"}},
             "primarySubcategoryTwo": {"data": {"type": "appCategories", "id": "GAMES_ARCADE"}}}}}))
-        for locale in ("pl", "en-US"):
+        for locale in LOCALES:
             upsert_loc("appInfoLocalizations", "appInfo", iid, f"/v1/appInfos/{iid}/appInfoLocalizations?limit=50", locale,
                        {"subtitle": T[locale]["subtitle"], "privacyPolicyUrl": T["privacy_url"]})
 
@@ -185,12 +191,16 @@ def sklep():
     show("copyright", api("PATCH", f"/v1/appStoreVersions/{vid}", {"data": {"type": "appStoreVersions", "id": vid,
                                                                              "attributes": {"copyright": T["copyright"]}}}))
 
-    for locale in ("pl", "en-US"):
+    for locale in LOCALES:
         L = T[locale]
         lid = upsert_loc("appStoreVersionLocalizations", "appStoreVersion", vid, f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations?limit=50",
                          locale, {"description": L["description"], "keywords": L["keywords"], "promotionalText": L["promo"],
                                   "supportUrl": T["support_url"], "marketingUrl": T["support_url"]})
-        if lid: shots(lid, locale)
+        if not lid: continue
+        own = HERE / "sklep" / "screenshots" / locale
+        if own.is_dir(): shots(lid, locale)
+        elif primary != "en-US": shots(lid, locale, HERE / "sklep" / "screenshots" / "en-US")   # angielskie grafiki
+        else: print(locale, "– grafiki z języka głównego (en-US)")
 
     # --- najnowszy przetworzony build przypinamy do wersji ---
     wait = int(os.environ.get("WAIT_BUILD_MIN", "0"))
